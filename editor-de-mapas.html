@@ -1,0 +1,1276 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Creador de Mapas Navegables</title>
+<style>
+  :root{
+    --bg:#12141c;
+    --panel:#1a1d29;
+    --panel-2:#20232f;
+    --border:#2b2f3f;
+    --text:#eef0f5;
+    --text-dim:#9aa0b4;
+    --primary:#6d5efc;
+    --primary-2:#8b7bff;
+    --link:#4fa3ff;
+    --textmark:#ffb648;
+    --danger:#ff5c72;
+    --radius:12px;
+    --shadow:0 8px 24px rgba(0,0,0,.35);
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    overflow:hidden;
+  }
+  #app{display:flex;flex-direction:column;height:100vh;}
+
+  header{
+    display:flex;align-items:center;gap:12px;
+    padding:10px 16px;
+    background:var(--panel);
+    border-bottom:1px solid var(--border);
+    flex-shrink:0;
+    flex-wrap:wrap;
+  }
+  header .title{font-weight:700;font-size:15px;display:flex;align-items:center;gap:8px;white-space:nowrap;}
+  header .title span.dot{width:8px;height:8px;border-radius:50%;background:var(--primary);}
+  .spacer{flex:1;}
+  .breadcrumb{
+    display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+    font-size:13px;color:var(--text-dim);
+  }
+  .breadcrumb button{
+    background:none;border:none;color:var(--text-dim);cursor:pointer;
+    font-size:13px;padding:2px 4px;border-radius:6px;
+  }
+  .breadcrumb button:hover{color:var(--text);background:var(--panel-2);}
+  .breadcrumb .sep{opacity:.5;}
+  .breadcrumb .current{color:var(--text);font-weight:600;}
+
+  button.btn{
+    background:var(--panel-2);
+    color:var(--text);
+    border:1px solid var(--border);
+    padding:8px 12px;
+    border-radius:9px;
+    cursor:pointer;
+    font-size:13px;
+    font-weight:600;
+    display:inline-flex;align-items:center;gap:6px;
+    transition:.15s;
+    white-space:nowrap;
+  }
+  button.btn:hover{border-color:var(--primary-2);color:var(--primary-2);}
+  button.btn.primary{background:var(--primary);border-color:var(--primary);color:white;}
+  button.btn.primary:hover{background:var(--primary-2);border-color:var(--primary-2);color:white;}
+  button.btn.danger{color:var(--danger);}
+  button.btn.danger:hover{border-color:var(--danger);}
+  button.btn:disabled{opacity:.4;cursor:not-allowed;}
+  button.btn.active{background:var(--primary);border-color:var(--primary);color:#fff;}
+
+  .layout{flex:1;display:flex;min-height:0;}
+
+  aside{
+    width:230px;flex-shrink:0;
+    background:var(--panel);
+    border-right:1px solid var(--border);
+    display:flex;flex-direction:column;
+    overflow:hidden;
+  }
+  aside .aside-head{
+    padding:12px 14px 8px;
+    font-size:11px;text-transform:uppercase;letter-spacing:.06em;
+    color:var(--text-dim);font-weight:700;
+    display:flex;justify-content:space-between;align-items:center;
+  }
+  aside .aside-head button{
+    background:none;border:none;color:var(--primary-2);cursor:pointer;font-size:18px;line-height:1;
+  }
+  #mapList{overflow-y:auto;padding:0 8px 8px;flex:1;}
+  .map-item{
+    display:flex;align-items:center;gap:8px;
+    padding:8px;border-radius:9px;cursor:pointer;
+    margin-bottom:4px;border:1px solid transparent;
+  }
+  .map-item:hover{background:var(--panel-2);}
+  .map-item.active{background:var(--panel-2);border-color:var(--primary);}
+  .map-item .thumb{
+    width:36px;height:36px;border-radius:7px;flex-shrink:0;
+    background:var(--bg) center/cover no-repeat;
+    display:flex;align-items:center;justify-content:center;
+    font-size:15px;color:var(--text-dim);border:1px solid var(--border);
+  }
+  .map-item .name{flex:1;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .map-item .home-badge{font-size:10px;color:var(--primary-2);}
+  .map-item .del{
+    opacity:0;background:none;border:none;color:var(--danger);cursor:pointer;font-size:14px;
+  }
+  .map-item:hover .del{opacity:.7;}
+  .map-item .del:hover{opacity:1;}
+
+  main{flex:1;position:relative;overflow:hidden;background:
+      radial-gradient(circle at 1px 1px, #23273500 0, #23273500 0),
+      repeating-linear-gradient(0deg,#181b26 0 1px,transparent 1px 24px),
+      repeating-linear-gradient(90deg,#181b26 0 1px,transparent 1px 24px),
+      var(--bg);
+    display:flex;align-items:center;justify-content:center;padding:24px;
+  }
+  #emptyState{
+    text-align:center;color:var(--text-dim);max-width:340px;
+  }
+  #emptyState h2{color:var(--text);font-size:18px;margin-bottom:6px;}
+  #emptyState p{font-size:13px;line-height:1.5;margin-bottom:16px;}
+  #canvasStage{
+    position:relative;width:100%;height:100%;overflow:hidden;
+    cursor:grab;
+    touch-action:none;
+  }
+  #canvasStage.dragging{cursor:grabbing;}
+  #zoomWrap{
+    position:absolute;top:0;left:0;
+    transform-origin:0 0;
+    will-change:transform;
+  }
+  #imageWrapper{
+    position:relative;display:inline-block;
+    box-shadow:var(--shadow);border-radius:6px;overflow:hidden;
+  }
+  #imageWrapper.addmode{cursor:crosshair;}
+  #mainImage{display:block;max-width:min(900px,80vw);max-height:75vh;user-select:none;-webkit-user-drag:none;user-drag:none;pointer-events:none;}
+  #canvasStage, #canvasStage *{-webkit-user-drag:none;user-drag:none;}
+  #markersLayer{position:absolute;inset:0;}
+
+  .zoom-controls{
+    position:absolute;bottom:18px;right:18px;z-index:20;
+    display:flex;flex-direction:column;gap:6px;
+    background:var(--panel);border:1px solid var(--border);
+    border-radius:10px;padding:6px;box-shadow:var(--shadow);
+  }
+  .zoom-controls button{
+    width:32px;height:32px;border-radius:7px;border:1px solid var(--border);
+    background:var(--panel-2);color:var(--text);cursor:pointer;font-size:16px;font-weight:700;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .zoom-controls button:hover{border-color:var(--primary-2);color:var(--primary-2);}
+  .zoom-controls .zoom-pct{
+    font-size:10px;text-align:center;color:var(--text-dim);padding:2px 0;user-select:none;
+  }
+
+  .marker{
+    position:absolute;transform:translate(-50%,-50%);
+    width:30px;height:30px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    font-size:14px;cursor:pointer;
+    border:2px solid rgba(255,255,255,.85);
+    box-shadow:0 2px 8px rgba(0,0,0,.4);
+    transition:transform .12s;
+  }
+  .marker:hover{transform:translate(-50%,-50%) scale(1.15);}
+  .marker.link{background:var(--link);}
+  .marker.text{background:var(--textmark);}
+  .marker .num{position:absolute;bottom:-16px;font-size:9px;color:var(--text-dim);white-space:nowrap;left:50%;transform:translateX(-50%);}
+
+  .popup{
+    position:fixed;z-index:40;
+    max-width:260px;max-height:min(70vh,480px);overflow-y:auto;
+    background:var(--panel-2);
+    border:1px solid var(--border);border-radius:10px;
+    padding:12px 14px;box-shadow:var(--shadow);
+    font-size:13px;line-height:1.5;
+  }
+  .popup div{white-space:pre-wrap;word-wrap:break-word;}
+  .popup h4{margin:0 0 6px;font-size:13px;color:var(--textmark);}
+  .popup .close{position:absolute;top:6px;right:8px;background:none;border:none;color:var(--text-dim);cursor:pointer;font-size:14px;}
+  .hidden{display:none !important;}
+
+  /* modal */
+  .modal-overlay{
+    position:fixed;inset:0;background:rgba(0,0,0,.55);
+    display:flex;align-items:center;justify-content:center;z-index:100;
+    padding:16px;
+  }
+  .modal{
+    background:var(--panel);border:1px solid var(--border);
+    border-radius:var(--radius);width:100%;max-width:380px;
+    box-shadow:var(--shadow);padding:20px;
+  }
+  .modal h3{margin:0 0 14px;font-size:15px;}
+  .field{margin-bottom:14px;}
+  .field label{display:block;font-size:12px;color:var(--text-dim);margin-bottom:5px;font-weight:600;}
+  .field input[type=text],.field textarea,.field select{
+    width:100%;background:var(--panel-2);border:1px solid var(--border);
+    color:var(--text);border-radius:8px;padding:9px 10px;font-size:13px;font-family:inherit;
+  }
+  .field textarea{min-height:90px;resize:vertical;}
+  .type-toggle{display:flex;gap:8px;}
+  .type-toggle button{
+    flex:1;padding:10px;border-radius:9px;border:1px solid var(--border);
+    background:var(--panel-2);color:var(--text-dim);cursor:pointer;font-size:12px;font-weight:600;
+  }
+  .type-toggle button.sel.link{border-color:var(--link);color:var(--link);background:rgba(79,163,255,.1);}
+  .type-toggle button.sel.text{border-color:var(--textmark);color:var(--textmark);background:rgba(255,182,72,.1);}
+  .modal-actions{display:flex;justify-content:space-between;margin-top:18px;gap:8px;}
+  .modal-actions .left{display:flex;gap:8px;}
+
+  .drop{
+    border:2px dashed var(--border);border-radius:var(--radius);
+    padding:36px 20px;text-align:center;color:var(--text-dim);
+    cursor:pointer;transition:.15s;
+  }
+  .drop:hover{border-color:var(--primary-2);color:var(--primary-2);}
+  .drop input{display:none;}
+
+  .toast{
+    position:fixed;bottom:20px;left:50%;transform:translateX(-50%);
+    background:var(--panel-2);border:1px solid var(--border);
+    padding:10px 16px;border-radius:9px;font-size:13px;
+    box-shadow:var(--shadow);z-index:200;opacity:0;pointer-events:none;transition:.25s;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(-6px);}
+
+  ::-webkit-scrollbar{width:9px;height:9px;}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:6px;}
+  ::-webkit-scrollbar-track{background:transparent;}
+
+  @media (max-width:720px){
+    aside{position:absolute;left:0;top:49px;bottom:0;z-index:30;transform:translateX(-100%);transition:.2s;}
+    aside.open{transform:translateX(0);}
+    header .title{font-size:13px;}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="title" id="hamburger" style="cursor:pointer;"><span class="dot"></span>Creador de Mapas</div>
+    <div class="breadcrumb" id="breadcrumb"></div>
+    <div class="spacer"></div>
+    <button class="btn" id="addMarkerBtn">📍 Añadir marcador</button>
+    <button class="btn" id="previewBtn">▶ Vista previa</button>
+    <button class="btn" id="saveProjectBtn" title="Descarga un archivo .json editable para continuar luego">💾 Guardar proyecto</button>
+    <button class="btn" id="openProjectBtn" title="Carga un proyecto .json guardado antes">📂 Abrir proyecto</button>
+    <input type="file" id="openProjectInput" accept="application/json,.json" style="display:none;">
+    <button class="btn primary" id="exportBtn">⬇ Exportar HTML</button>
+  </header>
+  <div class="layout">
+    <aside id="sidebar">
+      <div class="aside-head">Mapas <button id="newMapBtn" title="Nuevo mapa">＋</button></div>
+      <div id="mapList"></div>
+    </aside>
+    <main id="mainArea">
+      <div id="emptyState">
+        <h2>Empieza tu primer mapa</h2>
+        <p>Crea un mapa y sube una imagen (un plano, un mapa dibujado, una captura, lo que sea). Luego coloca marcadores que enlacen a otros mapas o muestren un texto.</p>
+        <button class="btn primary" id="startBtn">＋ Crear primer mapa</button>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div id="modalRoot"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- estado ----------
+  var state = {
+    maps: [],          // {id, name, image, markers:[{id,x,y,type,label,text,target}]}
+    currentMapId: null,
+    homeMapId: null,
+    mode: "edit",       // edit | preview
+    addMode: false,
+    historyStack: []
+  };
+
+  function uid(){ return "id" + Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+
+  function showToast(msg){
+    var t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    setTimeout(function(){ t.classList.remove("show"); }, 1800);
+  }
+
+  function getMap(id){
+    for(var i=0;i<state.maps.length;i++){ if(state.maps[i].id===id) return state.maps[i]; }
+    return null;
+  }
+  function currentMap(){ return getMap(state.currentMapId); }
+
+  // ---------- creación / gestión de mapas ----------
+  function createMap(name){
+    var m = { id: uid(), name: name || ("Mapa " + (state.maps.length+1)), image: null, markers: [] };
+    state.maps.push(m);
+    if(!state.homeMapId) state.homeMapId = m.id;
+    state.currentMapId = m.id;
+    state.historyStack = [];
+    render();
+    return m;
+  }
+
+  function deleteMap(id){
+    openConfirmModal("Eliminar mapa", "¿Seguro que quieres eliminar este mapa? También se eliminarán los marcadores que apunten a él desde otros mapas.", function(){
+      state.maps = state.maps.filter(function(m){ return m.id!==id; });
+      state.maps.forEach(function(m){
+        m.markers = m.markers.filter(function(mk){ return !(mk.type==="link" && mk.target===id); });
+      });
+      if(state.homeMapId===id) state.homeMapId = state.maps.length ? state.maps[0].id : null;
+      if(state.currentMapId===id) state.currentMapId = state.maps.length ? state.maps[0].id : null;
+      state.historyStack = [];
+      render();
+    });
+  }
+
+  function renameMap(id){
+    var m = getMap(id);
+    openPromptModal("Renombrar mapa", m.name, function(val){
+      if(val && val.trim()){ m.name = val.trim(); render(); }
+    });
+  }
+
+  function resizeImage(dataUrl, cb){
+    var img = new Image();
+    img.onload = function(){
+      var maxDim = 1600;
+      var w = img.width, h = img.height;
+      if(w<=maxDim && h<=maxDim){ cb(dataUrl); return; }
+      var scale = maxDim / Math.max(w,h);
+      var cw = Math.round(w*scale), ch = Math.round(h*scale);
+      var canvas = document.createElement("canvas");
+      canvas.width = cw; canvas.height = ch;
+      var ctx = canvas.getContext("2d");
+      ctx.drawImage(img,0,0,cw,ch);
+      cb(canvas.toDataURL("image/jpeg", 0.86));
+    };
+    img.src = dataUrl;
+  }
+
+  function uploadImageForMap(mapId, file){
+    if(!file) return;
+    var reader = new FileReader();
+    reader.onload = function(e){
+      resizeImage(e.target.result, function(finalUrl){
+        var m = getMap(mapId);
+        m.image = finalUrl;
+        render();
+      });
+    };
+    reader.readAsDataURL(file);
+  }
+
+  // ---------- marcadores ----------
+  function addMarkerAt(xPct, yPct){
+    var m = currentMap();
+    var marker = { id: uid(), x: xPct, y: yPct, type: "text", label: "Nuevo marcador", text: "", target: null };
+    m.markers.push(marker);
+    state.addMode = false;
+    render();
+    openMarkerModal(marker.id);
+  }
+
+  function deleteMarker(mapId, markerId){
+    var m = getMap(mapId);
+    m.markers = m.markers.filter(function(mk){ return mk.id!==markerId; });
+    render();
+  }
+
+  // ---------- render principal ----------
+  function render(){
+    renderSidebar();
+    renderBreadcrumb();
+    renderCanvas();
+    document.getElementById("addMarkerBtn").classList.toggle("active", state.addMode);
+    document.getElementById("addMarkerBtn").disabled = state.mode==="preview" || !currentMap() || !currentMap().image;
+    document.getElementById("previewBtn").textContent = state.mode==="preview" ? "✎ Editar" : "▶ Vista previa";
+    document.getElementById("exportBtn").disabled = state.maps.length===0;
+    persistLocal();
+  }
+
+  // ---------- autoguardado local (para no perder la edición si cierras la pestaña) ----------
+  var LOCAL_KEY = "mapEditorProject_v1";
+  function persistLocal(){
+    try{
+      localStorage.setItem(LOCAL_KEY, JSON.stringify({
+        maps: state.maps, homeMapId: state.homeMapId, currentMapId: state.currentMapId
+      }));
+    }catch(e){
+      // p. ej. cuota excedida por imágenes muy pesadas; no interrumpe el uso normal
+    }
+  }
+  function loadPersistedLocal(){
+    try{
+      var raw = localStorage.getItem(LOCAL_KEY);
+      if(!raw) return false;
+      var data = JSON.parse(raw);
+      if(!data || !Array.isArray(data.maps) || !data.maps.length) return false;
+      state.maps = data.maps;
+      state.homeMapId = data.homeMapId || data.maps[0].id;
+      state.currentMapId = data.currentMapId || data.maps[0].id;
+      return true;
+    }catch(e){
+      return false;
+    }
+  }
+
+  // ---------- guardar / abrir proyecto editable como archivo ----------
+  function saveProjectFile(){
+    if(state.maps.length===0){ showToast("No hay nada que guardar todavía."); return; }
+    var data = JSON.stringify({ maps: state.maps, homeMapId: state.homeMapId, currentMapId: state.currentMapId });
+    var blob = new Blob([data], { type: "application/json" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = "proyecto-mapas.json";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+    showToast("Proyecto guardado ✓");
+  }
+  function openProjectFile(file){
+    var reader = new FileReader();
+    reader.onload = function(){
+      var data;
+      try{
+        data = JSON.parse(reader.result);
+        if(!data || !Array.isArray(data.maps) || !data.maps.length) throw new Error("vacío");
+      }catch(e){
+        showToast("El archivo no es un proyecto de mapas válido.");
+        return;
+      }
+      var doLoad = function(){
+        state.maps = data.maps;
+        state.homeMapId = data.homeMapId || data.maps[0].id;
+        state.currentMapId = data.currentMapId || state.homeMapId;
+        state.historyStack = [];
+        state.mode = "edit";
+        state.addMode = false;
+        closePopup();
+        render();
+        showToast("Proyecto cargado ✓");
+      };
+      if(state.maps.length){
+        openConfirmModal("Abrir proyecto", "Esto reemplazará los mapas actuales por los del archivo cargado. ¿Continuar?", doLoad);
+      } else {
+        doLoad();
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  function renderSidebar(){
+    var list = document.getElementById("mapList");
+    list.innerHTML = "";
+    state.maps.forEach(function(m){
+      var item = document.createElement("div");
+      item.className = "map-item" + (m.id===state.currentMapId ? " active" : "");
+      var thumb = document.createElement("div");
+      thumb.className = "thumb";
+      if(m.image){ thumb.style.backgroundImage = "url(" + m.image + ")"; }
+      else { thumb.textContent = "🖼"; }
+      var name = document.createElement("div");
+      name.className = "name";
+      name.textContent = m.name;
+      var del = document.createElement("button");
+      del.className = "del";
+      del.textContent = "✕";
+      del.title = "Eliminar mapa";
+      del.onclick = function(ev){ ev.stopPropagation(); deleteMap(m.id); };
+      item.appendChild(thumb);
+      item.appendChild(name);
+      if(m.id===state.homeMapId){
+        var badge = document.createElement("span");
+        badge.className = "home-badge";
+        badge.textContent = "🏠";
+        item.appendChild(badge);
+      }
+      item.appendChild(del);
+      item.onclick = function(){
+        state.currentMapId = m.id;
+        state.historyStack = [];
+        render();
+      };
+      item.ondblclick = function(){ renameMap(m.id); };
+      list.appendChild(item);
+    });
+  }
+
+  function renderBreadcrumb(){
+    var bc = document.getElementById("breadcrumb");
+    bc.innerHTML = "";
+    var trail = state.historyStack.map(function(id){ return getMap(id); }).filter(Boolean);
+    var cm = currentMap();
+    if(cm) trail = trail.concat([cm]);
+    trail.forEach(function(m, idx){
+      if(idx>0){
+        var sep = document.createElement("span");
+        sep.className = "sep";
+        sep.textContent = "›";
+        bc.appendChild(sep);
+      }
+      if(idx===trail.length-1){
+        var cur = document.createElement("span");
+        cur.className = "current";
+        cur.textContent = m.name;
+        bc.appendChild(cur);
+      } else {
+        var btn = document.createElement("button");
+        btn.textContent = m.name;
+        btn.onclick = (function(targetId, cutIdx){
+          return function(){
+            state.currentMapId = targetId;
+            state.historyStack = state.historyStack.slice(0, cutIdx);
+            render();
+          };
+        })(m.id, idx);
+        bc.appendChild(btn);
+      }
+    });
+  }
+
+  function renderCanvas(){
+    closePopup();
+    var main = document.getElementById("mainArea");
+    main.innerHTML = "";
+    var m = currentMap();
+
+    if(!m){
+      main.appendChild(buildEmptyState());
+      return;
+    }
+
+    if(!m.image){
+      var wrap = document.createElement("div");
+      wrap.style.maxWidth = "420px";
+      var drop = buildDropzone(function(file){ uploadImageForMap(m.id, file); });
+      var label = document.createElement("h2");
+      label.style.marginBottom = "10px";
+      label.style.fontSize = "15px";
+      label.textContent = "Sube una imagen para \"" + m.name + "\"";
+      wrap.appendChild(label);
+      wrap.appendChild(drop);
+      main.appendChild(wrap);
+      return;
+    }
+
+    var stage = document.createElement("div");
+    stage.id = "canvasStage";
+
+    var zoomWrap = document.createElement("div");
+    zoomWrap.id = "zoomWrap";
+
+    var imageWrapper = document.createElement("div");
+    imageWrapper.id = "imageWrapper";
+    if(state.addMode) imageWrapper.classList.add("addmode");
+
+    var img = document.createElement("img");
+    img.id = "mainImage";
+    img.src = m.image;
+    img.draggable = false;
+    img.addEventListener("dragstart", function(ev){ ev.preventDefault(); });
+
+    var layer = document.createElement("div");
+    layer.id = "markersLayer";
+
+    imageWrapper.appendChild(img);
+    imageWrapper.appendChild(layer);
+    zoomWrap.appendChild(imageWrapper);
+    stage.appendChild(zoomWrap);
+    stage.appendChild(buildZoomControls());
+    main.appendChild(stage);
+
+    // ---- estado de vista (zoom + posición) para este render ----
+    var view = { zoom: 1, x: 0, y: 0 };
+    var ZOOM_MIN = 0.2, ZOOM_MAX = 6;
+
+    function applyView(){
+      zoomWrap.style.transform = "translate(" + view.x + "px," + view.y + "px) scale(" + view.zoom + ")";
+      var pct = document.getElementById("zoomPct");
+      if(pct) pct.textContent = Math.round(view.zoom * 100) + "%";
+    }
+
+    function clampView(){
+      var stageRect = stage.getBoundingClientRect();
+      var w = imageWrapper.offsetWidth * view.zoom;
+      var h = imageWrapper.offsetHeight * view.zoom;
+      var margin = 60;
+      var minX = Math.min(margin - w, stageRect.width - margin);
+      var maxX = Math.max(margin - w, stageRect.width - margin);
+      var minY = Math.min(margin - h, stageRect.height - margin);
+      var maxY = Math.max(margin - h, stageRect.height - margin);
+      view.x = Math.max(minX, Math.min(maxX, view.x));
+      view.y = Math.max(minY, Math.min(maxY, view.y));
+    }
+
+    function centerView(){
+      var stageRect = stage.getBoundingClientRect();
+      view.zoom = 1;
+      view.x = Math.round((stageRect.width - imageWrapper.offsetWidth) / 2);
+      view.y = Math.round((stageRect.height - imageWrapper.offsetHeight) / 2);
+      applyView();
+    }
+
+    // zoom centrado en un punto concreto del viewport (cursor o centro del stage)
+    function zoomAt(cursorX, cursorY, newZoom){
+      newZoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, newZoom));
+      var worldX = (cursorX - view.x) / view.zoom;
+      var worldY = (cursorY - view.y) / view.zoom;
+      view.zoom = newZoom;
+      view.x = cursorX - worldX * view.zoom;
+      view.y = cursorY - worldY * view.zoom;
+      clampView();
+      applyView();
+    }
+    currentZoomAt = zoomAt;
+    currentGetStage = function(){ return stage; };
+    currentGetView = function(){ return view; };
+    currentCenterView = centerView;
+
+    img.onload = function(){
+      renderMarkers(m, layer, imageWrapper);
+      centerView();
+    };
+    if(img.complete){ renderMarkers(m, layer, imageWrapper); centerView(); }
+
+    stage.addEventListener("wheel", function(ev){
+      ev.preventDefault();
+      var stageRect = stage.getBoundingClientRect();
+      var cursorX = ev.clientX - stageRect.left;
+      var cursorY = ev.clientY - stageRect.top;
+      var factor = Math.pow(1.0015, -ev.deltaY);
+      zoomAt(cursorX, cursorY, view.zoom * factor);
+    }, { passive:false });
+
+    // bloqueo de refuerzo: evita que el navegador inicie su propio arrastre nativo de imagen
+    // (el "fantasma" que aparece al agarrar una foto) para que el gesto siempre se interprete como pan.
+    stage.addEventListener("dragstart", function(ev){ ev.preventDefault(); });
+
+    // arrastrar para navegar el mapa (pan) — se mueve directamente el contenido, sin depender del scroll.
+    // NOTA: setPointerCapture hace que el "click" posterior se redirija al elemento que capturó
+    // el puntero (stage) en vez del elemento realmente pulsado. Por eso NO capturamos el puntero
+    // cuando el pointerdown ocurre sobre un marcador o un botón (para que su propio "click" siga
+    // funcionando), y resolvemos el "clic para colocar un marcador" en pointerup, sin depender
+    // del evento "click" nativo.
+    var panDown = false, panStartX = 0, panStartY = 0, panStartVX = 0, panStartVY = 0, panMoved = false, panIsBackground = false;
+    stage.addEventListener("pointerdown", function(ev){
+      if(ev.button !== undefined && ev.button !== 0) return;
+      if(ev.target.closest(".marker") || ev.target.closest("button")) return;
+      closePopup();
+      panDown = true; panMoved = false; panIsBackground = true;
+      panStartX = ev.clientX; panStartY = ev.clientY;
+      panStartVX = view.x; panStartVY = view.y;
+      stage.classList.add("dragging");
+      try{ stage.setPointerCapture(ev.pointerId); }catch(e){}
+    });
+    stage.addEventListener("pointermove", function(ev){
+      if(!panDown) return;
+      var dx = ev.clientX - panStartX, dy = ev.clientY - panStartY;
+      if(Math.abs(dx) > 4 || Math.abs(dy) > 4) panMoved = true;
+      view.x = panStartVX + dx;
+      view.y = panStartVY + dy;
+      clampView();
+      applyView();
+    });
+    function endPan(ev){
+      if(panDown && !panMoved && panIsBackground && state.addMode && state.mode==="edit"){
+        var rect = img.getBoundingClientRect();
+        var x = ((ev.clientX - rect.left) / rect.width) * 100;
+        var y = ((ev.clientY - rect.top) / rect.height) * 100;
+        x = Math.max(0, Math.min(100, x));
+        y = Math.max(0, Math.min(100, y));
+        addMarkerAt(x, y);
+      }
+      panDown = false; panIsBackground = false;
+      stage.classList.remove("dragging");
+    }
+    stage.addEventListener("pointerup", endPan);
+    stage.addEventListener("pointercancel", function(){ panDown = false; panIsBackground = false; stage.classList.remove("dragging"); });
+    stage.addEventListener("pointerleave", function(ev){ if(panDown){ panDown = false; panIsBackground = false; stage.classList.remove("dragging"); } });
+  }
+
+  // referencias a la vista activa (se reasignan en cada renderCanvas), usadas por los botones de zoom
+  var currentZoomAt = null, currentGetStage = null, currentGetView = null, currentCenterView = null;
+
+  function buildZoomControls(){
+    var box = document.createElement("div");
+    box.className = "zoom-controls";
+    var inBtn = document.createElement("button");
+    inBtn.textContent = "+";
+    inBtn.title = "Acercar";
+    inBtn.onclick = function(){ zoomFromButton(1.3); };
+    var pct = document.createElement("div");
+    pct.className = "zoom-pct";
+    pct.id = "zoomPct";
+    pct.textContent = "100%";
+    var outBtn = document.createElement("button");
+    outBtn.textContent = "−";
+    outBtn.title = "Alejar";
+    outBtn.onclick = function(){ zoomFromButton(1/1.3); };
+    var resetBtn = document.createElement("button");
+    resetBtn.textContent = "⤾";
+    resetBtn.title = "Restablecer zoom";
+    resetBtn.style.fontSize = "13px";
+    resetBtn.onclick = function(){ if(currentCenterView) currentCenterView(); };
+    box.appendChild(inBtn);
+    box.appendChild(pct);
+    box.appendChild(outBtn);
+    box.appendChild(resetBtn);
+    return box;
+  }
+
+  function zoomFromButton(factor){
+    if(!currentZoomAt || !currentGetStage) return;
+    var stage = currentGetStage();
+    var rect = stage.getBoundingClientRect();
+    var view = currentGetView();
+    currentZoomAt(rect.width/2, rect.height/2, view.zoom * factor);
+  }
+
+  function renderMarkers(m, layer, wrapper){
+    layer.innerHTML = "";
+    m.markers.forEach(function(mk, idx){
+      var el = document.createElement("div");
+      el.className = "marker " + mk.type;
+      el.style.left = mk.x + "%";
+      el.style.top = mk.y + "%";
+      el.title = mk.label;
+      el.innerHTML = (mk.type==="link" ? "🔗" : "💬");
+      layer.appendChild(el);
+
+      el.addEventListener("click", function(ev){
+        ev.stopPropagation();
+        closePopup();
+        if(state.mode==="edit"){
+          openMarkerModal(mk.id);
+        } else {
+          if(mk.type==="link" && mk.target && getMap(mk.target)){
+            state.historyStack.push(state.currentMapId);
+            state.currentMapId = mk.target;
+            render();
+          } else if(mk.type==="text"){
+            showPopup(el, mk, wrapper);
+          } else if(mk.type==="link"){
+            showToast("Este marcador no tiene un mapa de destino válido.");
+          }
+        }
+      });
+    });
+  }
+
+  function showPopup(anchorEl, marker, wrapper){
+    closePopup();
+    var pop = document.createElement("div");
+    pop.className = "popup";
+    pop.id = "activePopup";
+    var closeBtn = document.createElement("button");
+    closeBtn.className = "close";
+    closeBtn.textContent = "✕";
+    closeBtn.onclick = closePopup;
+    var h4 = document.createElement("h4");
+    h4.textContent = marker.label || "Vista previa";
+    var p = document.createElement("div");
+    p.textContent = marker.text || "(sin texto)";
+    pop.appendChild(closeBtn);
+    pop.appendChild(h4);
+    pop.appendChild(p);
+    // se ancla con posición fija en coordenadas de pantalla y se agrega a <body>
+    // en vez de al wrapper de la imagen, para que el texto nunca quede recortado
+    // por el overflow:hidden del lienzo, sin importar cuán largo sea.
+    pop.style.visibility = "hidden";
+    document.body.appendChild(pop);
+    var rect = anchorEl.getBoundingClientRect();
+    var margin = 12;
+    var popW = pop.offsetWidth, popH = pop.offsetHeight;
+    var left = rect.left;
+    var top = rect.bottom + 8;
+    if(left + popW > window.innerWidth - margin) left = window.innerWidth - popW - margin;
+    if(left < margin) left = margin;
+    if(top + popH > window.innerHeight - margin){
+      top = rect.top - popH - 8;
+      if(top < margin) top = margin;
+    }
+    pop.style.left = left + "px";
+    pop.style.top = top + "px";
+    pop.style.visibility = "visible";
+  }
+  function closePopup(){
+    var p = document.getElementById("activePopup");
+    if(p) p.remove();
+  }
+
+  function buildEmptyState(){
+    var div = document.createElement("div");
+    div.id = "emptyState";
+    div.innerHTML = "<h2>Empieza tu primer mapa</h2><p>Crea un mapa y sube una imagen. Luego coloca marcadores que enlacen a otros mapas o muestren un texto.</p>";
+    var btn = document.createElement("button");
+    btn.className = "btn primary";
+    btn.textContent = "＋ Crear primer mapa";
+    btn.onclick = function(){ createMap("Mapa principal"); };
+    div.appendChild(btn);
+    return div;
+  }
+
+  function buildDropzone(onFile){
+    var drop = document.createElement("div");
+    drop.className = "drop";
+    drop.innerHTML = "<div style='font-size:26px;margin-bottom:8px;'>🖼</div><div>Haz clic o arrastra una imagen aquí</div>";
+    var input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/*";
+    drop.appendChild(input);
+    drop.onclick = function(){ input.click(); };
+    input.onchange = function(){ if(input.files[0]) onFile(input.files[0]); };
+    drop.ondragover = function(ev){ ev.preventDefault(); drop.style.borderColor = "var(--primary-2)"; };
+    drop.ondragleave = function(){ drop.style.borderColor = "var(--border)"; };
+    drop.ondrop = function(ev){
+      ev.preventDefault();
+      drop.style.borderColor = "var(--border)";
+      if(ev.dataTransfer.files[0]) onFile(ev.dataTransfer.files[0]);
+    };
+    return drop;
+  }
+
+  // ---------- modales ----------
+  function closeModal(){ document.getElementById("modalRoot").innerHTML = ""; }
+
+  function openPromptModal(title, defaultVal, onSave){
+    var root = document.getElementById("modalRoot");
+    root.innerHTML = "";
+    var overlay = document.createElement("div");
+    overlay.className = "modal-overlay";
+    var modal = document.createElement("div");
+    modal.className = "modal";
+    modal.innerHTML =
+      "<h3>" + escapeHtml(title) + "</h3>" +
+      "<div class='field'><input type='text' id='promptInput'></div>" +
+      "<div class='modal-actions'><div></div><div class='left'>" +
+      "<button class='btn' id='pCancel'>Cancelar</button>" +
+      "<button class='btn primary' id='pSave'>Guardar</button>" +
+      "</div></div>";
+    overlay.appendChild(modal);
+    root.appendChild(overlay);
+    var input = document.getElementById("promptInput");
+    input.value = defaultVal || "";
+    input.focus();
+    input.select();
+    document.getElementById("pCancel").onclick = closeModal;
+    document.getElementById("pSave").onclick = function(){
+      onSave(input.value);
+      closeModal();
+    };
+    input.addEventListener("keydown", function(e){ if(e.key==="Enter"){ onSave(input.value); closeModal(); } });
+    overlay.addEventListener("click", function(e){ if(e.target===overlay) closeModal(); });
+  }
+
+  function openConfirmModal(title, msg, onConfirm){
+    var root = document.getElementById("modalRoot");
+    root.innerHTML = "";
+    var overlay = document.createElement("div");
+    overlay.className = "modal-overlay";
+    var modal = document.createElement("div");
+    modal.className = "modal";
+    modal.innerHTML =
+      "<h3>" + escapeHtml(title) + "</h3>" +
+      "<p style='color:var(--text-dim);font-size:13px;line-height:1.5;'>" + escapeHtml(msg) + "</p>" +
+      "<div class='modal-actions'><div></div><div class='left'>" +
+      "<button class='btn' id='cCancel'>Cancelar</button>" +
+      "<button class='btn danger' id='cOk' style='border-color:var(--danger);'>Eliminar</button>" +
+      "</div></div>";
+    overlay.appendChild(modal);
+    root.appendChild(overlay);
+    document.getElementById("cCancel").onclick = closeModal;
+    document.getElementById("cOk").onclick = function(){ onConfirm(); closeModal(); };
+    overlay.addEventListener("click", function(e){ if(e.target===overlay) closeModal(); });
+  }
+
+  function openMarkerModal(markerId){
+    var m = currentMap();
+    var marker = m.markers.filter(function(mk){ return mk.id===markerId; })[0];
+    if(!marker) return;
+
+    var root = document.getElementById("modalRoot");
+    root.innerHTML = "";
+    var overlay = document.createElement("div");
+    overlay.className = "modal-overlay";
+    var modal = document.createElement("div");
+    modal.className = "modal";
+
+    var otherMaps = state.maps.filter(function(mm){ return mm.id !== m.id; });
+    var optionsHtml = "<option value=''>-- selecciona un mapa --</option>";
+    otherMaps.forEach(function(mm){
+      optionsHtml += "<option value='" + mm.id + "'" + (marker.target===mm.id?" selected":"") + ">" + escapeHtml(mm.name) + "</option>";
+    });
+    optionsHtml += "<option value='__new__'>＋ Crear mapa nuevo como destino</option>";
+
+    modal.innerHTML =
+      "<h3>" + (marker.label ? "Editar marcador" : "Nuevo marcador") + "</h3>" +
+      "<div class='field'><label>Etiqueta</label><input type='text' id='mkLabel' value=\"" + escapeAttr(marker.label) + "\"></div>" +
+      "<div class='field'><label>Tipo de marcador</label>" +
+      "<div class='type-toggle'>" +
+      "<button type='button' id='typeLink' class='" + (marker.type==="link"?"sel link":"") + "'>🔗 Enlace a otro mapa</button>" +
+      "<button type='button' id='typeText' class='" + (marker.type==="text"?"sel text":"") + "'>💬 Vista previa de texto</button>" +
+      "</div></div>" +
+      "<div class='field' id='linkField' style='" + (marker.type==="link"?"":"display:none;") + "'>" +
+      "<label>Mapa de destino</label><select id='mkTarget'>" + optionsHtml + "</select></div>" +
+      "<div class='field' id='textField' style='" + (marker.type==="text"?"":"display:none;") + "'>" +
+      "<label>Texto de la vista previa</label><textarea id='mkText'>" + escapeHtml(marker.text||"") + "</textarea></div>" +
+      "<div class='modal-actions'>" +
+      "<button class='btn danger' id='mkDelete'>🗑 Eliminar</button>" +
+      "<div class='left'>" +
+      "<button class='btn' id='mkCancel'>Cancelar</button>" +
+      "<button class='btn primary' id='mkSave'>Guardar</button>" +
+      "</div></div>";
+
+    overlay.appendChild(modal);
+    root.appendChild(overlay);
+
+    var curType = marker.type;
+    document.getElementById("typeLink").onclick = function(){
+      curType = "link";
+      this.classList.add("sel","link");
+      document.getElementById("typeText").classList.remove("sel","text");
+      document.getElementById("linkField").style.display = "";
+      document.getElementById("textField").style.display = "none";
+    };
+    document.getElementById("typeText").onclick = function(){
+      curType = "text";
+      this.classList.add("sel","text");
+      document.getElementById("typeLink").classList.remove("sel","link");
+      document.getElementById("textField").style.display = "";
+      document.getElementById("linkField").style.display = "none";
+    };
+
+    document.getElementById("mkCancel").onclick = closeModal;
+    document.getElementById("mkDelete").onclick = function(){
+      closeModal();
+      deleteMarker(m.id, marker.id);
+    };
+    document.getElementById("mkSave").onclick = function(){
+      var label = document.getElementById("mkLabel").value.trim() || "Marcador";
+      marker.label = label;
+      marker.type = curType;
+      if(curType==="link"){
+        var sel = document.getElementById("mkTarget").value;
+        if(sel==="__new__"){
+          closeModal();
+          openPromptModal("Nombre del nuevo mapa", "Mapa " + (state.maps.length+1), function(name){
+            var newMap = createMapSilent(name);
+            marker.target = newMap.id;
+            render();
+            showToast("Mapa creado y enlazado ✓");
+          });
+          return;
+        } else {
+          marker.target = sel || null;
+        }
+      } else {
+        marker.text = document.getElementById("mkText").value;
+      }
+      closeModal();
+      render();
+    };
+
+    overlay.addEventListener("click", function(e){ if(e.target===overlay) closeModal(); });
+  }
+
+  function createMapSilent(name){
+    var m = { id: uid(), name: name || ("Mapa " + (state.maps.length+1)), image: null, markers: [] };
+    state.maps.push(m);
+    return m;
+  }
+
+  function escapeHtml(s){
+    return String(s||"").replace(/[&<>"']/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+    });
+  }
+  function escapeAttr(s){ return escapeHtml(s); }
+
+  // ---------- controles de header ----------
+  document.getElementById("newMapBtn").onclick = function(){
+    openPromptModal("Nombre del nuevo mapa", "Mapa " + (state.maps.length+1), function(name){
+      createMap(name);
+    });
+  };
+  document.getElementById("startBtn") && (document.getElementById("startBtn").onclick = function(){ createMap("Mapa principal"); });
+
+  document.getElementById("addMarkerBtn").onclick = function(){
+    if(!currentMap() || !currentMap().image) return;
+    state.addMode = !state.addMode;
+    render();
+  };
+
+  document.getElementById("previewBtn").onclick = function(){
+    state.mode = state.mode==="edit" ? "preview" : "edit";
+    state.addMode = false;
+    state.historyStack = [];
+    closePopup();
+    render();
+  };
+
+  document.getElementById("hamburger").onclick = function(){
+    document.getElementById("sidebar").classList.toggle("open");
+  };
+
+  document.getElementById("exportBtn").onclick = exportHTML;
+
+  document.getElementById("saveProjectBtn").onclick = saveProjectFile;
+  document.getElementById("openProjectBtn").onclick = function(){
+    document.getElementById("openProjectInput").click();
+  };
+  document.getElementById("openProjectInput").addEventListener("change", function(ev){
+    var file = ev.target.files[0];
+    if(file) openProjectFile(file);
+    ev.target.value = "";
+  });
+
+  // ---------- delegar click "crear primer mapa" cuando emptyState se regenera ----------
+  document.getElementById("mainArea").addEventListener("click", function(ev){
+    if(ev.target && ev.target.id==="startBtn"){ createMap("Mapa principal"); }
+  });
+
+  // ---------- exportación ----------
+  function exportHTML(){
+    if(state.maps.length===0){ showToast("Crea al menos un mapa antes de exportar."); return; }
+    var dataJson = JSON.stringify({ maps: state.maps, homeMapId: state.homeMapId || state.maps[0].id });
+
+    var html = [];
+    html.push("<!DOCTYPE html><html lang='es'><head><meta charset='UTF-8'>");
+    html.push("<meta name='viewport' content='width=device-width, initial-scale=1.0'>");
+    html.push("<title>Mapa navegable</title><style>");
+    html.push(viewerCSS());
+    html.push("</style></head><body>");
+    html.push("<div id='v_app'>");
+    html.push("<header><button id='v_home' class='v_btn'>🏠 Inicio</button>");
+    html.push("<div class='v_breadcrumb' id='v_breadcrumb'></div>");
+    html.push("<div class='v_spacer'></div>");
+    html.push("<button id='v_menuBtn' class='v_btn'>☰ Mapas</button></header>");
+    html.push("<div id='v_menu' class='v_hidden'></div>");
+    html.push("<main id='v_main'></main>");
+    html.push("</div>");
+    html.push("<script>var VIEW_DATA = " + dataJson + ";<\/script>");
+    html.push("<script>" + viewerJS() + "<\/script>");
+    html.push("</body></html>");
+
+    var blob = new Blob([html.join("\n")], {type:"text/html"});
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = "mapa-navegable.html";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 2000);
+    showToast("Mapa exportado ✓");
+  }
+
+  function viewerCSS(){
+    return [
+      ":root{--bg:#12141c;--panel:#1a1d29;--panel-2:#20232f;--border:#2b2f3f;--text:#eef0f5;--text-dim:#9aa0b4;--primary:#6d5efc;--primary-2:#8b7bff;--link:#4fa3ff;--textmark:#ffb648;--shadow:0 8px 24px rgba(0,0,0,.35);}",
+      "*{box-sizing:border-box;}html,body{height:100%;margin:0;}",
+      "body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);overflow:hidden;}",
+      "#v_app{display:flex;flex-direction:column;height:100vh;}",
+      "header{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--border);flex-wrap:wrap;}",
+      ".v_spacer{flex:1;}",
+      ".v_btn{background:var(--panel-2);color:var(--text);border:1px solid var(--border);padding:8px 12px;border-radius:9px;cursor:pointer;font-size:13px;font-weight:600;}",
+      ".v_btn:hover{border-color:var(--primary-2);color:var(--primary-2);}",
+      ".v_breadcrumb{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--text-dim);}",
+      ".v_breadcrumb button{background:none;border:none;color:var(--text-dim);cursor:pointer;font-size:13px;padding:2px 4px;border-radius:6px;}",
+      ".v_breadcrumb button:hover{color:var(--text);background:var(--panel-2);}",
+      ".v_breadcrumb .sep{opacity:.5;}",
+      ".v_breadcrumb .current{color:var(--text);font-weight:600;}",
+      "#v_menu{position:absolute;top:52px;right:16px;background:var(--panel);border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow);z-index:50;min-width:200px;max-height:60vh;overflow-y:auto;}",
+      "#v_menu .v_mi{padding:10px 14px;font-size:13px;cursor:pointer;border-bottom:1px solid var(--border);}",
+      "#v_menu .v_mi:last-child{border-bottom:none;}",
+      "#v_menu .v_mi:hover{background:var(--panel-2);color:var(--primary-2);}",
+      "main{flex:1;overflow:hidden;padding:24px;background:var(--bg);position:relative;}",
+      "#v_stage{position:relative;width:100%;height:100%;overflow:hidden;cursor:grab;touch-action:none;}",
+      "#v_stage.dragging{cursor:grabbing;}",
+      "#v_zoomWrap{position:absolute;top:0;left:0;transform-origin:0 0;will-change:transform;}",
+      ".v_zoom{position:absolute;bottom:18px;right:18px;z-index:20;display:flex;flex-direction:column;gap:6px;background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:6px;box-shadow:var(--shadow);}",
+      ".v_zoom button{width:32px;height:32px;border-radius:7px;border:1px solid var(--border);background:var(--panel-2);color:var(--text);cursor:pointer;font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:center;}",
+      ".v_zoom button:hover{border-color:var(--primary-2);color:var(--primary-2);}",
+      ".v_zoom .v_zoompct{font-size:10px;text-align:center;color:var(--text-dim);padding:2px 0;user-select:none;}",
+      "#v_imgWrap{position:relative;display:inline-block;box-shadow:var(--shadow);border-radius:6px;overflow:hidden;}",
+      "#v_img{display:block;max-width:min(900px,80vw);max-height:80vh;user-select:none;-webkit-user-drag:none;user-drag:none;pointer-events:none;}",
+      "#v_stage, #v_stage *{-webkit-user-drag:none;user-drag:none;}",
+      "#v_markersLayer{position:absolute;inset:0;}",
+      ".v_marker{position:absolute;transform:translate(-50%,-50%);width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;cursor:pointer;border:2px solid rgba(255,255,255,.85);box-shadow:0 2px 8px rgba(0,0,0,.4);transition:transform .12s;}",
+      ".v_marker:hover{transform:translate(-50%,-50%) scale(1.15);}",
+      ".v_marker.link{background:var(--link);}",
+      ".v_marker.text{background:var(--textmark);}",
+      ".v_popup{position:fixed;z-index:40;max-width:260px;max-height:min(70vh,480px);overflow-y:auto;background:var(--panel-2);border:1px solid var(--border);border-radius:10px;padding:12px 14px;box-shadow:var(--shadow);font-size:13px;line-height:1.5;}",
+      ".v_popup div{white-space:pre-wrap;word-wrap:break-word;}",
+      ".v_popup h4{margin:0 0 6px;font-size:13px;color:var(--textmark);}",
+      ".v_popup .v_close{position:absolute;top:6px;right:8px;background:none;border:none;color:var(--text-dim);cursor:pointer;font-size:14px;}",
+      ".v_hidden{display:none !important;}",
+      "#v_empty{text-align:center;color:var(--text-dim);position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);}",
+      "::-webkit-scrollbar{width:9px;height:9px;}::-webkit-scrollbar-thumb{background:var(--border);border-radius:6px;}"
+    ].join("\n");
+  }
+
+  function viewerJS(){
+    return [
+      "(function(){",
+      "var maps = VIEW_DATA.maps;",
+      "var current = VIEW_DATA.homeMapId;",
+      "var historyStack = [];",
+      "function getMap(id){ for(var i=0;i<maps.length;i++){ if(maps[i].id===id) return maps[i]; } return null; }",
+      "function renderBreadcrumb(){",
+      "  var bc = document.getElementById('v_breadcrumb'); bc.innerHTML='';",
+      "  var trail = historyStack.map(getMap).filter(Boolean); var cm = getMap(current); if(cm) trail = trail.concat([cm]);",
+      "  trail.forEach(function(m, idx){",
+      "    if(idx>0){ var sep=document.createElement('span'); sep.className='sep'; sep.textContent='\\u203a'; bc.appendChild(sep); }",
+      "    if(idx===trail.length-1){ var cur=document.createElement('span'); cur.className='current'; cur.textContent=m.name; bc.appendChild(cur); }",
+      "    else { var btn=document.createElement('button'); btn.textContent=m.name; btn.onclick=(function(tid,cut){ return function(){ current=tid; historyStack=historyStack.slice(0,cut); renderAll(); }; })(m.id, idx); bc.appendChild(btn); }",
+      "  });",
+      "}",
+      "function closePopup(){ var p=document.getElementById('v_activePopup'); if(p) p.remove(); }",
+      "function showPopup(anchorEl, marker, wrapper){",
+      "  closePopup();",
+      "  var pop=document.createElement('div'); pop.className='v_popup'; pop.id='v_activePopup';",
+      "  var closeBtn=document.createElement('button'); closeBtn.className='v_close'; closeBtn.textContent='\\u2715'; closeBtn.onclick=closePopup;",
+      "  var h4=document.createElement('h4'); h4.textContent=marker.label||'Vista previa';",
+      "  var p=document.createElement('div'); p.textContent=marker.text||'(sin texto)';",
+      "  pop.appendChild(closeBtn); pop.appendChild(h4); pop.appendChild(p);",
+      "  pop.style.visibility='hidden'; document.body.appendChild(pop);",
+      "  var rect=anchorEl.getBoundingClientRect(); var margin=12;",
+      "  var popW=pop.offsetWidth, popH=pop.offsetHeight;",
+      "  var left=rect.left, top=rect.bottom+8;",
+      "  if(left+popW > window.innerWidth-margin) left = window.innerWidth-popW-margin;",
+      "  if(left < margin) left = margin;",
+      "  if(top+popH > window.innerHeight-margin){ top = rect.top-popH-8; if(top<margin) top=margin; }",
+      "  pop.style.left=left+'px'; pop.style.top=top+'px'; pop.style.visibility='visible';",
+      "}",
+      "function renderMarkers(m, layer, wrapper){",
+      "  layer.innerHTML='';",
+      "  m.markers.forEach(function(mk){",
+      "    var el=document.createElement('div'); el.className='v_marker '+mk.type; el.style.left=mk.x+'%'; el.style.top=mk.y+'%'; el.title=mk.label; el.innerHTML = mk.type==='link' ? '\\ud83d\\udd17' : '\\ud83d\\udcac';",
+      "    layer.appendChild(el);",
+      "    el.addEventListener('click', function(ev){",
+      "      ev.stopPropagation(); closePopup();",
+      "      if(mk.type==='link' && mk.target && getMap(mk.target)){ historyStack.push(current); current=mk.target; renderAll(); }",
+      "      else if(mk.type==='text'){ showPopup(el, mk, wrapper); }",
+      "    });",
+      "  });",
+      "}",
+      "var currentZoomAt=null, currentGetStage=null, currentGetView=null, currentCenterView=null;",
+      "function buildZoomControls(){",
+      "  var box=document.createElement('div'); box.className='v_zoom';",
+      "  var inBtn=document.createElement('button'); inBtn.textContent='+'; inBtn.title='Acercar'; inBtn.onclick=function(){ v_zoomFromButton(1.3); };",
+      "  var pct=document.createElement('div'); pct.className='v_zoompct'; pct.id='v_zoomPct'; pct.textContent='100%';",
+      "  var outBtn=document.createElement('button'); outBtn.textContent='\\u2212'; outBtn.title='Alejar'; outBtn.onclick=function(){ v_zoomFromButton(1/1.3); };",
+      "  var resetBtn=document.createElement('button'); resetBtn.textContent='\\u21a9'; resetBtn.style.fontSize='13px'; resetBtn.title='Restablecer zoom'; resetBtn.onclick=function(){ if(currentCenterView) currentCenterView(); };",
+      "  box.appendChild(inBtn); box.appendChild(pct); box.appendChild(outBtn); box.appendChild(resetBtn);",
+      "  return box;",
+      "}",
+      "function v_zoomFromButton(factor){",
+      "  if(!currentZoomAt || !currentGetStage) return;",
+      "  var rect=currentGetStage().getBoundingClientRect(); var view=currentGetView();",
+      "  currentZoomAt(rect.width/2, rect.height/2, view.zoom*factor);",
+      "}",
+      "function renderMain(){",
+      "  closePopup();",
+      "  var main=document.getElementById('v_main'); main.innerHTML='';",
+      "  var m=getMap(current);",
+      "  if(!m || !m.image){ var e=document.createElement('div'); e.id='v_empty'; e.textContent='Este mapa no tiene imagen.'; main.appendChild(e); return; }",
+      "  var stage=document.createElement('div'); stage.id='v_stage';",
+      "  var zoomWrap=document.createElement('div'); zoomWrap.id='v_zoomWrap';",
+      "  var wrap=document.createElement('div'); wrap.id='v_imgWrap';",
+      "  var img=document.createElement('img'); img.id='v_img'; img.src=m.image; img.draggable=false;",
+      "  img.addEventListener('dragstart', function(ev){ ev.preventDefault(); });",
+      "  stage.addEventListener('dragstart', function(ev){ ev.preventDefault(); });",
+      "  var layer=document.createElement('div'); layer.id='v_markersLayer';",
+      "  wrap.appendChild(img); wrap.appendChild(layer);",
+      "  zoomWrap.appendChild(wrap); stage.appendChild(zoomWrap); stage.appendChild(buildZoomControls());",
+      "  main.appendChild(stage);",
+      "  var view={zoom:1,x:0,y:0}; var ZOOM_MIN=0.2, ZOOM_MAX=6;",
+      "  function applyView(){",
+      "    zoomWrap.style.transform='translate('+view.x+'px,'+view.y+'px) scale('+view.zoom+')';",
+      "    var pct=document.getElementById('v_zoomPct'); if(pct) pct.textContent=Math.round(view.zoom*100)+'%';",
+      "  }",
+      "  function clampView(){",
+      "    var r=stage.getBoundingClientRect();",
+      "    var w=wrap.offsetWidth*view.zoom, h=wrap.offsetHeight*view.zoom, margin=60;",
+      "    var minX=Math.min(margin-w, r.width-margin), maxX=Math.max(margin-w, r.width-margin);",
+      "    var minY=Math.min(margin-h, r.height-margin), maxY=Math.max(margin-h, r.height-margin);",
+      "    view.x=Math.max(minX, Math.min(maxX, view.x));",
+      "    view.y=Math.max(minY, Math.min(maxY, view.y));",
+      "  }",
+      "  function centerView(){",
+      "    var r=stage.getBoundingClientRect();",
+      "    view.zoom=1; view.x=Math.round((r.width-wrap.offsetWidth)/2); view.y=Math.round((r.height-wrap.offsetHeight)/2);",
+      "    applyView();",
+      "  }",
+      "  function zoomAt(cx, cy, nz){",
+      "    nz=Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, nz));",
+      "    var wx=(cx-view.x)/view.zoom, wy=(cy-view.y)/view.zoom;",
+      "    view.zoom=nz; view.x=cx-wx*view.zoom; view.y=cy-wy*view.zoom;",
+      "    clampView(); applyView();",
+      "  }",
+      "  currentZoomAt=zoomAt; currentGetStage=function(){return stage;}; currentGetView=function(){return view;}; currentCenterView=centerView;",
+      "  img.onload=function(){ renderMarkers(m, layer, wrap); centerView(); };",
+      "  if(img.complete){ renderMarkers(m, layer, wrap); centerView(); }",
+      "  stage.addEventListener('wheel', function(ev){",
+      "    ev.preventDefault();",
+      "    var r=stage.getBoundingClientRect();",
+      "    var cx=ev.clientX-r.left, cy=ev.clientY-r.top;",
+      "    var factor=Math.pow(1.0015, -ev.deltaY);",
+      "    zoomAt(cx, cy, view.zoom*factor);",
+      "  }, { passive:false });",
+      "  var panDown=false, panStartX=0, panStartY=0, panStartVX=0, panStartVY=0, panMoved=false;",
+      "  stage.addEventListener('pointerdown', function(ev){",
+      "    if(ev.button !== undefined && ev.button !== 0) return;",
+      "    if(ev.target.closest('.v_marker') || ev.target.closest('button')) return;",
+      "    closePopup();",
+      "    panDown=true; panMoved=false; panStartX=ev.clientX; panStartY=ev.clientY;",
+      "    panStartVX=view.x; panStartVY=view.y;",
+      "    stage.classList.add('dragging');",
+      "    try{ stage.setPointerCapture(ev.pointerId); }catch(e){}",
+      "  });",
+      "  stage.addEventListener('pointermove', function(ev){",
+      "    if(!panDown) return;",
+      "    var dx=ev.clientX-panStartX, dy=ev.clientY-panStartY;",
+      "    if(Math.abs(dx)>4 || Math.abs(dy)>4) panMoved=true;",
+      "    view.x=panStartVX+dx; view.y=panStartVY+dy;",
+      "    clampView(); applyView();",
+      "  });",
+      "  function v_endPan(){ panDown=false; stage.classList.remove('dragging'); }",
+      "  stage.addEventListener('pointerup', v_endPan);",
+      "  stage.addEventListener('pointercancel', v_endPan);",
+      "  stage.addEventListener('pointerleave', function(){ if(panDown) v_endPan(); });",
+      "}",
+      "function renderMenu(){",
+      "  var menu=document.getElementById('v_menu'); menu.innerHTML='';",
+      "  maps.forEach(function(m){",
+      "    var it=document.createElement('div'); it.className='v_mi'; it.textContent=(m.id===VIEW_DATA.homeMapId?'\\ud83c\\udfe0 ':'')+m.name;",
+      "    it.onclick=function(){ historyStack.push(current); current=m.id; menu.classList.add('v_hidden'); renderAll(); };",
+      "    menu.appendChild(it);",
+      "  });",
+      "}",
+      "function renderAll(){ renderBreadcrumb(); renderMain(); renderMenu(); }",
+      "document.getElementById('v_home').onclick=function(){ historyStack=[]; current=VIEW_DATA.homeMapId; renderAll(); };",
+      "document.getElementById('v_menuBtn').onclick=function(){ document.getElementById('v_menu').classList.toggle('v_hidden'); };",
+      "renderAll();",
+      "})();"
+    ].join("\n");
+  }
+
+  // ---------- init ----------
+  if(loadPersistedLocal()){
+    showToast("Se restauró tu edición anterior");
+  }
+  render();
+})();
+</script>
+</body>
+</html>
